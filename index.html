@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>客户预授信额度计算器 (多用户安全版)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Tailwind CSS 自定义配置
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#64748B',
+                        accent: '#10B981',
+                        neutral: '#1F2937',
+                        'base-100': '#FFFFFF',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .input-focus { @apply focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200; }
+            .btn-hover { @apply hover:shadow-md hover:-translate-y-0.5 transition-all duration-200; }
+            .section-transition { @apply transition-all duration-500 ease-in-out; }
+            #admin-view th, #admin-view td { @apply px-4 py-2 border border-gray-200 text-sm; }
+            #admin-view th { @apply bg-gray-50 font-medium; }
+        }
+        /* 为按钮和弹窗添加移动端兼容性优化 */
+        button, [role="button"] {
+            cursor: pointer;
+        }
+        .modal-ios-fix {
+            -webkit-transform: translateZ(0);
+            transform: translateZ(0);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <!-- 导航栏 -->
+    <header id="navbar" class="bg-white shadow-sm sticky top-0 z-40 transition-shadow duration-300">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                <h1 id="pageTitle" class="text-xl font-bold text-neutral">预授信额度计算器</h1>
+            </div>
+            <button id="toggleViewBtn" class="bg-gray-100 hover:bg-gray-200 text-neutral text-sm font-medium py-2 px-4 rounded-md btn-hover flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                <span id="toggleViewBtnText">查看后台</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <!-- 计算器视图 -->
+        <div id="calculator-view">
+            <section class="max-w-2xl mx-auto">
+                <div class="bg-white rounded-xl shadow-md p-6 md:p-8 transform hover:shadow-lg transition-all duration-300">
+                    <h2 class="text-xl font-bold text-neutral mb-6">预授信额度计算</h2>
+                    <form id="creditForm" class="space-y-6">
+                        <!-- 表单内容省略，与之前版本相同 -->
+                        <div class="bg-blue-50 rounded-lg p-5 border-l-4 border-primary">
+                            <h3 class="text-lg font-semibold text-primary mb-4 flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>企业基本情况</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                                <div><label for="companyName" class="block text-sm font-medium text-gray-700 mb-1 text-left">企业名称</label><input type="text" id="companyName" name="companyName" required class="w-full px-4 py-2 border border-gray-300 rounded-md input-focus text-neutral"></div>
+                                <div><label for="legalRepresentative" class="block text-sm font-medium text-gray-700 mb-1 text-left">法定代表人姓名</label><input type="text" id="legalRepresentative" name="legalRepresentative" required class="w-full px-4 py-2 border border-gray-300 rounded-md input-focus text-neutral"></div>
+                                <div class="md:col-span-2"><label class="block text-sm font-medium text-gray-700 mb-1 text-left">法定代表人是否为企业实控人</label><div class="flex space-x-6 pt-1"><label class="inline-flex items-center"><input type="radio" name="isController" value="是" class="text-primary focus:ring-primary" checked><span class="ml-2 text-neutral">是</span></label><label class="inline-flex items-center"><input type="radio" name="isController" value="否" class="text-primary focus:ring-primary"><span class="ml-2 text-neutral">否</span></label></div></div>
+                            </div>
+                        </div>
+                        <div class="bg-green-50 rounded-lg p-5 border-l-4 border-green-600">
+                            <h3 class="text-lg font-semibold text-green-700 mb-4 flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>企业经营情况</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                                <div><label for="taxIncome" class="block text-sm font-medium text-gray-700 mb-1 text-left">近一年纳税收入 (万元)</label><input type="number" id="taxIncome" name="taxIncome" min="0" step="0.01" required class="w-full px-4 py-2 border border-gray-300 rounded-md input-focus text-neutral"></div>
+                                <div><label for="incomeChange" class="block text-sm font-medium text-gray-700 mb-1 text-left">近一年纳税收入同比变化</label><select id="incomeChange" name="incomeChange" required class="w-full px-4 py-2 border border-gray-300 rounded-md input-focus text-neutral"><option value="增长大于50%">增长大于50%</option><option value="增长30%～50%">增长30%～50%</option><option value="下降30%～增长30%">下降30%～增长30%</option><option value="下降50%～30%">下降50%～30%</option><option value="下降大于50%">下降大于50%</option></select></div>
+                            </div>
+                        </div>
+                        <div class="bg-purple-50 rounded-lg p-5 border-l-4 border-purple-600">
+                            <h3 class="text-lg font-semibold text-purple-700 mb-4 flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>个人/企业信用情况</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                                <div><label for="personalCreditLoan" class="block text-sm font-medium text-gray-700 mb-1 text-left">个人信用类贷款余额 (万元)</label><input type="number" id="personalCreditLoan" name="personalCreditLoan" min="0" step="0.01" required class="w-full px-4 py-2 border border-gray-300 rounded-md input-focus text-neutral"></div>
+                                <div><label for="companyCreditLoan" class="block text-sm font-medium text-gray-700 mb-1 text-left">企业信用类贷款余额 (万元)</label><input type="number" id="companyCreditLoan" name="companyCreditLoan" min="0" step="0.01" required class="w-full px-4 py-2 border border-gray-300 rounded-md input-focus text-neutral"></div>
+                                <div><label for="query1Month" class="block text-sm font-medium text-gray-700 mb-1 text-left">个人征信近1个月查询次数</label><input type="number" id="query1Month" name="query1Month" min="0" required class="w-full px-4 py-2 border border-gray-300 rounded-md input-focus text-neutral"></div>
+                                <div><label for="query3Month" class="block text-sm font-medium text-gray-700 mb-1 text-left">个人征信近3个月查询次数</label><input type="number" id="query3Month" name="query3Month" min="0" required class="w-full px-4 py-2 border border-gray-300 rounded-md input-focus text-neutral"></div>
+                                <div><label for="query6Month" class="block text-sm font-medium text-gray-700 mb-1 text-left">个人征信近6个月查询次数</label><input type="number" id="query6Month" name="query6Month" min="0" required class="w-full px-4 py-2 border border-gray-300 rounded-md input-focus text-neutral"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-center pt-4">
+                            <button type="submit" id="calculateBtn" class="bg-primary hover:bg-primary/90 text-white font-medium py-2.5 px-8 rounded-md btn-hover flex items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                                计算并提交
+                            </button>
+                        </div>
+                    </form>
+                    <div id="resultSection" class="mt-8 hidden section-transition"></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- 后台管理视图 -->
+        <div id="admin-view" class="hidden">
+            <section class="max-w-7xl mx-auto">
+                <div class="bg-white rounded-xl shadow-md p-6 md:p-8">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold text-neutral">客户提交记录</h2>
+                        <div class="flex space-x-2">
+                            <button id="clearHistoryBtn" class="text-sm bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-4 rounded-md btn-hover flex items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                清空所有记录
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full table-auto border-collapse">
+                            <thead>
+                                <tr>
+                                    <th>提交时间</th>
+                                    <th>企业名称</th>
+                                    <th>法人姓名</th>
+                                    <th>纳税收入(万)</th>
+                                    <th>收入变化</th>
+                                    <th>计算结果</th>
+                                    <th>预授信额度</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-records-body"></tbody>
+                        </table>
+                    </div>
+                     <div id="loading-spinner" class="text-center py-8 hidden">
+                        <svg class="animate-spin h-8 w-8 text-primary mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                        <p class="mt-2 text-gray-500">正在加载数据...</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+    
+    <!-- 密码输入弹窗 -->
+    <div id="password-modal" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50 hidden modal-ios-fix">
+        <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
+            <h3 class="text-lg font-bold text-neutral mb-4">请输入管理员密码</h3>
+            <input type="password" id="password-input" class="w-full px-4 py-2 border border-gray-300 rounded-md input-focus text-neutral" placeholder="Password">
+            <p id="password-error" class="text-red-500 text-sm mt-2 h-5"></p>
+            <div class="flex justify-end space-x-4 mt-4">
+                <button id="cancel-password" class="bg-gray-200 hover:bg-gray-300 text-neutral font-medium py-2 px-4 rounded-md">取消</button>
+                <button id="confirm-password" class="bg-primary hover:bg-primary/80 text-white font-medium py-2 px-4 rounded-md">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 清空确认弹窗 -->
+    <div id="confirm-modal" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50 hidden modal-ios-fix">
+        <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
+            <h3 class="text-lg font-bold text-neutral mb-4">确认操作</h3>
+            <p class="text-gray-600 mb-6">您确定要清空所有提交记录吗？此操作不可撤销。</p>
+            <div class="flex justify-end space-x-4">
+                <button id="cancel-clear" class="bg-gray-200 hover:bg-gray-300 text-neutral font-medium py-2 px-4 rounded-md">取消</button>
+                <button id="confirm-clear" class="bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-4 rounded-md">确认清空</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            // --- Firebase 配置和初始化 ---
+            const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "DEMO", authDomain: "DEMO", projectId: "DEMO" };
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            
+            const app = initializeApp(firebaseConfig);
+            const auth = getAuth(app);
+            const db = getFirestore(app);
+            const submissionsCollection = collection(db, `artifacts/${appId}/public/data/submissions`);
+
+            // --- 认证 ---
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Authentication failed:", error);
+            }
+            
+            // --- 常量 ---
+            const ADMIN_PASSWORD = '170210';
+
+            // --- UI 元素 ---
+            const calculatorView = document.getElementById('calculator-view');
+            const adminView = document.getElementById('admin-view');
+            const toggleViewBtn = document.getElementById('toggleViewBtn');
+            const toggleViewBtnText = document.getElementById('toggleViewBtnText');
+            const pageTitle = document.getElementById('pageTitle');
+            const creditForm = document.getElementById('creditForm');
+            const resultSection = document.getElementById('resultSection');
+            const adminRecordsBody = document.getElementById('admin-records-body');
+            const loadingSpinner = document.getElementById('loading-spinner');
+            
+            // --- 弹窗元素 ---
+            const passwordModal = document.getElementById('password-modal');
+            const passwordInput = document.getElementById('password-input');
+            const passwordError = document.getElementById('password-error');
+            const cancelPasswordBtn = document.getElementById('cancel-password');
+            const confirmPasswordBtn = document.getElementById('confirm-password');
+            const confirmModal = document.getElementById('confirm-modal');
+            const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+            const cancelClearBtn = document.getElementById('cancel-clear');
+            const confirmClearBtn = document.getElementById('confirm-clear');
+
+            let unsubscribe; 
+            let scrollY = 0;
+
+            // --- 优化：滚动控制函数 ---
+            function disableScroll() {
+                scrollY = window.scrollY;
+                document.body.style.position = 'fixed';
+                document.body.style.top = `-${scrollY}px`;
+                document.body.style.width = '100%';
+            }
+
+            function enableScroll() {
+                document.body.style.position = '';
+                document.body.style.top = '';
+                window.scrollTo(0, scrollY);
+            }
+
+            // --- 视图切换逻辑 ---
+            function switchToAdminView() {
+                calculatorView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                pageTitle.textContent = '后台数据统计';
+                toggleViewBtnText.textContent = '返回计算器';
+                setupRealtimeListener();
+            }
+
+            function switchToCalculatorView() {
+                calculatorView.classList.remove('hidden');
+                adminView.classList.add('hidden');
+                pageTitle.textContent = '预授信额度计算器';
+                toggleViewBtnText.textContent = '查看后台';
+                if (unsubscribe) {
+                    unsubscribe();
+                }
+            }
+            
+            // --- 优化：同时监听 click 和 touchstart 事件 ---
+            ['click', 'touchstart'].forEach(evt => {
+                toggleViewBtn.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const isCalculatorVisible = !calculatorView.classList.contains('hidden');
+                    if (isCalculatorVisible) {
+                        disableScroll();
+                        passwordModal.classList.remove('hidden');
+                        setTimeout(() => passwordInput.focus(), 50); // 优化：延迟 focus
+                    } else {
+                        switchToCalculatorView();
+                    }
+                });
+            });
+
+            // --- 密码验证逻辑 ---
+            confirmPasswordBtn.addEventListener('click', () => {
+                if (passwordInput.value === ADMIN_PASSWORD) {
+                    passwordModal.classList.add('hidden');
+                    passwordInput.value = '';
+                    passwordError.textContent = '';
+                    enableScroll();
+                    switchToAdminView();
+                } else {
+                    passwordError.textContent = '密码错误，请重试。';
+                    passwordInput.value = '';
+                    passwordInput.focus();
+                }
+            });
+            
+            passwordInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    confirmPasswordBtn.click();
+                }
+            });
+
+            cancelPasswordBtn.addEventListener('click', () => {
+                passwordModal.classList.add('hidden');
+                passwordInput.value = '';
+                passwordError.textContent = '';
+                enableScroll();
+            });
+
+            // --- 计算和提交逻辑 ---
+            creditForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const formData = new FormData(creditForm);
+                const data = Object.fromEntries(formData.entries());
+                
+                data.taxIncome = parseFloat(data.taxIncome);
+                data.personalCreditLoan = parseFloat(data.personalCreditLoan);
+                data.companyCreditLoan = parseFloat(data.companyCreditLoan);
+                data.query1Month = parseInt(data.query1Month);
+                data.query3Month = parseInt(data.query3Month);
+                data.query6Month = parseInt(data.query6Month);
+
+                const { admitted, amount } = performCalculation(data);
+                displayResult(admitted, amount);
+
+                const submissionData = { ...data, calculationResult: admitted ? '预授信通过' : '不符合准入', calculatedAmount: amount, submittedAt: new Date() };
+                try { await addDoc(submissionsCollection, submissionData); } catch (error) { console.error("Error adding document: ", error); alert("数据提交失败，请稍后重试。"); }
+            });
+
+            // --- 核心计算函数 ---
+            function performCalculation(data) {
+                if (data.incomeChange === '下降大于50%' || data.query1Month > 3 || data.query3Month > 6 || data.query6Month > 10) { return { admitted: false, amount: 0 }; }
+                const debtRatio = (data.personalCreditLoan + data.companyCreditLoan) / data.taxIncome;
+                let coefficient = 0;
+                if (data.query6Month <= 3) { if (debtRatio <= 0.1) coefficient = 2; else if (debtRatio <= 0.3) coefficient = 1.5; else if (debtRatio <= 0.5) coefficient = 1; else coefficient = 0.8; } 
+                else if (data.query6Month <= 6) { if (debtRatio <= 0.1) coefficient = 1.5; else if (debtRatio <= 0.3) coefficient = 1.5; else if (debtRatio <= 0.5) coefficient = 1; else coefficient = 0.8; } 
+                else if (data.query6Month <= 8) { if (debtRatio <= 0.1) coefficient = 1; else if (debtRatio <= 0.3) coefficient = 0.8; else if (debtRatio <= 0.5) coefficient = 0.5; else coefficient = 0.5; } 
+                else { if (debtRatio <= 0.1) coefficient = 0.8; else if (debtRatio <= 0.3) coefficient = 0.8; else if (debtRatio <= 0.5) coefficient = 0.5; else coefficient = 0.5; }
+                let creditAmount = data.taxIncome * 10000 * coefficient * 0.1;
+                let finalCreditAmount = 0;
+                if (data.isController === '是' && data.query6Month <= 6 && debtRatio <= 0.3 && (data.incomeChange === '增长大于50%' || data.incomeChange === '增长30%～50%' || data.incomeChange === '下降30%～增长30%')) { finalCreditAmount = Math.min(creditAmount, 3000000); } 
+                else if (data.isController === '否' && data.query6Month <= 6 && debtRatio <= 0.3 && (data.incomeChange === '增长大于50%' || data.incomeChange === '增长30%～50%' || data.incomeChange === '下降30%～增长30%')) { finalCreditAmount = Math.min(creditAmount, 2000000); } 
+                else { finalCreditAmount = Math.min(creditAmount, 1000000); }
+                return { admitted: true, amount: finalCreditAmount };
+            }
+            
+            // --- 结果显示函数 ---
+            function displayResult(admitted, amount) {
+                resultSection.classList.remove('hidden');
+                let resultHTML = '';
+                if (!admitted) { resultHTML = `<div class="bg-red-50 border-l-4 border-red-400 p-4 rounded-r-lg"><div class="flex"><div class="flex-shrink-0"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div><div class="ml-3"><h4 class="text-red-800 font-medium">暂不符合准入要求</h4><div class="mt-2 text-sm text-red-700"><p>根据您提供的信息，您的企业暂时不符合预授信要求。</p></div></div></div></div>`; } 
+                else { resultHTML = `<div class="bg-green-50 border-l-4 border-green-400 p-4 rounded-r-lg mb-4"><div class="flex"><div class="flex-shrink-0"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div><div class="ml-3"><h4 class="text-green-800 font-medium">预授信通过</h4><div class="mt-2 text-sm text-green-700"><p>恭喜！您的数据已提交，请等待客户经理联系。</p></div></div></div></div><div class="bg-white p-6 rounded-lg shadow-sm text-center"><h4 class="text-sm font-medium text-gray-500 mb-2">预授信额度</h4><p class="text-3xl font-bold text-primary">${formatCurrency(amount)}</p><p class="text-sm text-gray-500 mt-2">本额度仅供参考，最终以实际审批结果为准</p></div>`; }
+                resultSection.innerHTML = resultHTML;
+                resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+
+            // --- 后台数据获取和渲染 ---
+            function setupRealtimeListener() {
+                loadingSpinner.classList.remove('hidden');
+                adminRecordsBody.innerHTML = '';
+                unsubscribe = onSnapshot(submissionsCollection, (querySnapshot) => {
+                    loadingSpinner.classList.add('hidden');
+                    const records = [];
+                    querySnapshot.forEach((doc) => { records.push({ id: doc.id, ...doc.data() }); });
+                    records.sort((a, b) => b.submittedAt.toDate() - a.submittedAt.toDate());
+                    renderAdminRecords(records);
+                }, (error) => {
+                    console.error("Error fetching documents: ", error);
+                    loadingSpinner.classList.add('hidden');
+                    adminRecordsBody.innerHTML = `<tr><td colspan="7" class="text-center text-red-500">加载数据失败，请检查网络或联系管理员。</td></tr>`;
+                });
+            }
+
+            function renderAdminRecords(records) {
+                if (records.length === 0) { adminRecordsBody.innerHTML = `<tr><td colspan="7" class="text-center text-gray-500 py-4">暂无提交记录</td></tr>`; return; }
+                adminRecordsBody.innerHTML = records.map(record => {
+                    const isSuccess = record.calculationResult === '预授信通过';
+                    return `<tr class="${isSuccess ? 'bg-white' : 'bg-red-50'}"><td>${record.submittedAt.toDate().toLocaleString('zh-CN')}</td><td>${record.companyName || ''}</td><td>${record.legalRepresentative || ''}</td><td>${record.taxIncome || '0'}</td><td>${record.incomeChange || ''}</td><td class="${isSuccess ? 'text-green-600' : 'text-red-600'} font-medium">${record.calculationResult}</td><td>${formatCurrency(record.calculatedAmount)}</td></tr>`;
+                }).join('');
+            }
+
+            // --- 清空记录逻辑 ---
+            clearHistoryBtn.addEventListener('click', () => { 
+                disableScroll();
+                confirmModal.classList.remove('hidden'); 
+            });
+            cancelClearBtn.addEventListener('click', () => { 
+                confirmModal.classList.add('hidden'); 
+                enableScroll();
+            });
+            confirmClearBtn.addEventListener('click', async () => {
+                const querySnapshot = await getDocs(submissionsCollection);
+                const batch = writeBatch(db);
+                querySnapshot.forEach((doc) => { batch.delete(doc.ref); });
+                await batch.commit();
+                confirmModal.classList.add('hidden');
+                enableScroll();
+            });
+
+            // --- 辅助函数 ---
+            function formatCurrency(amount) {
+                if (typeof amount !== 'number') return '¥0.00';
+                return '¥' + amount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+        });
+    </script>
+</body>
+</html>
